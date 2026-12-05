@@ -1,0 +1,64 @@
+/* ==========================================================================
+   KeralaPulse News Portal - Mobile-First Touch & Usability Styles
+   ========================================================================== */
+
+@media (max-width: 575.98px) {
+  body {
+    font-size: 0.96875rem;
+  }
+
+  .kp-brand {
+    font-size: 1.25rem;
+  }
+
+  .kp-nav-link {
+    padding: 0.55rem 0.75rem;
+    font-size: 0.875rem;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .kp-card-body {
+    padding: 0.8rem;
+  }
+
+  .kp-card-title {
+    font-size: 1rem;
+  }
+
+  .kp-compact-thumb {
+    width: 84px;
+  }
+
+  .btn,
+  .form-control,
+  .form-select {
+    min-height: 44px;
+  }
+}
+
+/* Sticky Mobile Bottom Share Bar on Article Pages */
+.kp-mobile-share-bar {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .kp-mobile-share-bar {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #ffffff;
+    border-top: 1px solid var(--kp-border);
+    padding: 0.5rem 0.75rem;
+    z-index: 1020;
+    justify-content: space-around;
+    box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.08);
+  }
+
+  body.kp-has-mobile-share {
+    padding-bottom: 64px;
+  }
+}

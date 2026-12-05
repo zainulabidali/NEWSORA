@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit News | KeralaPulse NewsDesk</title>
+  <link rel="icon" type="image/svg+xml" href="/public/assets/icons/favicon.svg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="kp-admin-body">
+  <aside class="kp-admin-sidebar" id="kp-admin-sidebar"></aside>
+  <div class="kp-admin-main">
+    <header class="kp-admin-topbar" id="kp-admin-topbar"></header>
+    <main class="p-3 p-md-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3 fw-bold mb-0">Edit News Article</h1>
+        <div class="d-flex gap-2">
+          <a id="preview-link" href="#" target="_blank" class="btn btn-outline-dark btn-sm">Preview</a>
+          <a href="/admin/news-list.html" class="btn btn-outline-secondary btn-sm">Back</a>
+        </div>
+      </div>
+
+      <form id="edit-news-form" class="row g-4">
+        <div class="col-lg-8">
+          <div class="kp-stat-card mb-3">
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Headline *</label>
+              <input type="text" id="n-title" class="form-control form-control-lg" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Subtitle</label>
+              <textarea id="n-subtitle" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Article Body *</label>
+              <div id="quill-editor" class="kp-editor-container"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="kp-stat-card mb-3">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Category</label>
+              <select id="n-category" class="form-select" required></select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Status</label>
+              <select id="n-status" class="form-select">
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+                <option value="scheduled">Scheduled</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" id="n-breaking">
+              <label class="form-check-label small" for="n-breaking">Breaking News</label>
+            </div>
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" id="n-featured">
+              <label class="form-check-label small" for="n-featured">Featured on Homepage</label>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Upload Featured Image</label>
+              <input type="file" id="n-image-file" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp,image/avif">
+              <div class="progress mt-2 d-none" id="upload-progress-wrap" style="height: 6px;">
+                <div class="progress-bar bg-danger" id="upload-progress-bar" style="width: 0%;"></div>
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Featured Image URL</label>
+              <input type="url" id="n-image-url" class="form-control form-control-sm" placeholder="https://...">
+              <img id="n-image-preview" src="" alt="Preview" class="img-fluid rounded mt-2 d-none" style="max-height: 150px; object-fit: cover;">
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Reporter Name</label>
+              <input type="text" id="n-reporter" class="form-control form-control-sm">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Tags</label>
+              <input type="text" id="n-tags" class="form-control form-control-sm">
+            </div>
+            <div class="d-grid">
+              <button type="submit" id="update-news-btn" class="btn btn-danger fw-semibold">Update Article</button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+  <script type="module">
+    import { initAdminShell } from "/js/pages/admin-layout.js";
+    import { fetchAdminArticleById, updateNewsArticle } from "/js/services/news-service.js";
+    import { fetchActiveCategories } from "/js/services/category-service.js";
+    import { uploadImage } from "/js/firebase/storage.js";
+    import { showToast } from "/js/utils/helpers.js";
+
+    await initAdminShell("/admin/news-list.html", ["super_admin", "admin", "editor", "reporter"]);
+
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (!id) window.location.replace("/admin/news-list.html");
+
+    const quill = new Quill("#quill-editor", {
+      theme: "snow",
+      modules: {
+        toolbar: [
+          [{ header: [2, 3, false] }],
+          ["bold", "italic", "underline", "blockquote"],
+          [{ list: "ordered" }, { list: "bullet" }],
+          ["link", "image"],
+          ["clean"]
+        ]
+      }
+    });
+
+    const [cats, article] = await Promise.all([fetchActiveCategories(), fetchAdminArticleById(id)]);
+    if (!article) {
+      showToast("Article not found.", "danger");
+      window.location.replace("/admin/news-list.html");
+    }
+
+    const catSelect = document.getElementById("n-category");
+    cats.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.slug || c.id;
+      opt.textContent = c.name;
+      catSelect.appendChild(opt);
+    });
+
+    document.getElementById("n-title").value = article.title || "";
+    document.getElementById("n-subtitle").value = article.subtitle || "";
+    document.getElementById("n-category").value = article.categoryId || "";
+    document.getElementById("n-status").value = article.status || "draft";
+    document.getElementById("n-breaking").checked = Boolean(article.isBreaking);
+    document.getElementById("n-featured").checked = Boolean(article.isFeatured);
+    const imageUrlInput = document.getElementById("n-image-url");
+    const imagePreview = document.getElementById("n-image-preview");
+    const updatePreview = (url) => {
+      if (url) {
+        imagePreview.src = url;
+        imagePreview.classList.remove("d-none");
+      } else {
+        imagePreview.classList.add("d-none");
+      }
+    };
+
+    imageUrlInput.value = article.featuredImage || "";
+    updatePreview(imageUrlInput.value);
+    imageUrlInput.addEventListener("input", (e) => updatePreview(e.target.value.trim()));
+
+    document.getElementById("n-image-file").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const wrap = document.getElementById("upload-progress-wrap");
+      const bar = document.getElementById("upload-progress-bar");
+      wrap.classList.remove("d-none");
+      try {
+        const path = `news/${id}/original/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const res = await uploadImage(file, path, (pct) => {
+          bar.style.width = `${pct}%`;
+        });
+        imageUrlInput.value = res.url;
+        updatePreview(res.url);
+        showToast("Image uploaded! Click Update Article to save.", "success");
+      } catch (err) {
+        showToast(err.message || "Image upload failed.", "danger");
+      }
+    });
+
+    document.getElementById("n-reporter").value = article.reporterName || "";
+    document.getElementById("n-tags").value = (article.tags || []).join(", ");
+    quill.root.innerHTML = article.content || "";
+    document.getElementById("preview-link").href = `/public/news.html?slug=${encodeURIComponent(article.slug || article.id)}`;
+
+    document.getElementById("edit-news-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("update-news-btn");
+      btn.disabled = true;
+      try {
+        const imgUrl = imageUrlInput.value.trim();
+        await updateNewsArticle(id, {
+          title: document.getElementById("n-title").value,
+          subtitle: document.getElementById("n-subtitle").value,
+          categoryId: document.getElementById("n-category").value,
+          status: document.getElementById("n-status").value,
+          preservePublishedAt: article.status === "published",
+          isBreaking: document.getElementById("n-breaking").checked,
+          isFeatured: document.getElementById("n-featured").checked,
+          featuredImage: imgUrl,
+          thumbnailImage: imgUrl,
+          reporterName: document.getElementById("n-reporter").value,
+          tags: document.getElementById("n-tags").value.split(","),
+          content: quill.root.innerHTML
+        });
+        showToast("Article updated!", "success");
+      } catch (err) {
+        showToast(err.message, "danger");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

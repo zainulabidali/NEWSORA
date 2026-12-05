@@ -1,0 +1,55 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasRole(roles) {
+      return isSignedIn() && request.auth.token.role in roles;
+    }
+
+    function isValidImage() {
+      return request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|avif)');
+    }
+
+    // News media: public read, staff write with image validation, editors/admins delete
+    match /news/{allPaths=**} {
+      allow read: if true;
+      allow write: if hasRole(['super_admin', 'admin', 'editor', 'reporter']) && isValidImage();
+      allow delete: if hasRole(['super_admin', 'admin', 'editor']);
+    }
+
+    // Gallery media
+    match /gallery/{allPaths=**} {
+      allow read: if true;
+      allow write: if hasRole(['super_admin', 'admin', 'editor', 'reporter', 'ad_manager']) && isValidImage();
+      allow delete: if hasRole(['super_admin', 'admin', 'editor']);
+    }
+
+    // Categories, Reporters, Advertisements
+    match /categories/{allPaths=**} {
+      allow read: if true;
+      allow write: if hasRole(['super_admin', 'admin', 'editor']) && isValidImage();
+      allow delete: if hasRole(['super_admin', 'admin', 'editor']);
+    }
+
+    match /reporters/{allPaths=**} {
+      allow read: if true;
+      allow write: if hasRole(['super_admin', 'admin', 'editor']) && isValidImage();
+      allow delete: if hasRole(['super_admin', 'admin']);
+    }
+
+    match /advertisements/{allPaths=**} {
+      allow read: if true;
+      allow write: if hasRole(['super_admin', 'admin', 'ad_manager']) && isValidImage();
+      allow delete: if hasRole(['super_admin', 'admin', 'ad_manager']);
+    }
+
+    // Deny all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

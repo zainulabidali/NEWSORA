@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage News | KeralaPulse NewsDesk</title>
+  <link rel="icon" type="image/svg+xml" href="/public/assets/icons/favicon.svg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="kp-admin-body">
+  <aside class="kp-admin-sidebar" id="kp-admin-sidebar"></aside>
+  <div class="kp-admin-main">
+    <header class="kp-admin-topbar" id="kp-admin-topbar"></header>
+    <main class="p-3 p-md-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 fw-bold mb-0">News Articles</h1>
+        <a href="/admin/create-news.html" class="btn btn-danger btn-sm fw-semibold">
+          <i class="bi bi-plus-lg me-1"></i>New Article
+        </a>
+      </div>
+
+      <div class="kp-stat-card mb-3">
+        <div class="row g-2">
+          <div class="col-md-4">
+            <select id="filter-status" class="form-select form-select-sm">
+              <option value="">All Statuses</option>
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+              <option value="scheduled">Scheduled</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <select id="filter-category" class="form-select form-select-sm">
+              <option value="">All Categories</option>
+            </select>
+          </div>
+          <div class="col-md-4 d-grid">
+            <button id="apply-filters-btn" class="btn btn-dark btn-sm">Apply Filters</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kp-stat-card">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Title</th>
+                <th>Category</th>
+                <th>Status</th>
+                <th>Views</th>
+                <th>Created</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="news-table-body">
+              <tr><td colspan="6" class="text-center py-4 text-muted">Loading articles...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="news-list-pagination"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    import { initAdminShell } from "/js/pages/admin-layout.js";
+    import { fetchAdminNews, updateNewsArticle, deleteNewsArticle } from "/js/services/news-service.js";
+    import { fetchActiveCategories } from "/js/services/category-service.js";
+    import { renderPaginationControl } from "/js/components/pagination.js";
+    import { escapeHtml, formatDate, showToast } from "/js/utils/helpers.js";
+
+    const session = await initAdminShell("/admin/news-list.html", ["super_admin", "admin", "editor", "reporter"]);
+    let cursor = null;
+
+    const cats = await fetchActiveCategories();
+    const catSelect = document.getElementById("filter-category");
+    cats.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.slug || c.id;
+      opt.textContent = c.name;
+      catSelect.appendChild(opt);
+    });
+
+    async function loadList(append = false) {
+      const status = document.getElementById("filter-status").value;
+      const categoryId = document.getElementById("filter-category").value;
+      const reporterId = session.role === "reporter" ? session.user.uid : "";
+      const tbody = document.getElementById("news-table-body");
+
+      try {
+        const res = await fetchAdminNews({
+          status,
+          categoryId,
+          reporterId,
+          pageSize: 15,
+          cursor: append ? cursor : null
+        });
+
+        cursor = res.lastDoc;
+        if (!res.items.length && !append) {
+          tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No articles match your filter.</td></tr>`;
+        } else {
+          const rows = res.items
+            .map(
+              (a) => `
+              <tr>
+                <td class="fw-semibold" style="max-width: 320px;">
+                  <div class="text-truncate">${escapeHtml(a.title)}</div>
+                  <small class="text-muted">${escapeHtml(a.slug)}</small>
+                </td>
+                <td><span class="badge text-bg-light border">${escapeHtml(a.categoryId)}</span></td>
+                <td>
+                  <span class="badge ${a.status === "published" ? "text-bg-success" : a.status === "scheduled" ? "text-bg-info" : "text-bg-warning"}">
+                    ${escapeHtml(a.status)}
+                  </span>
+                </td>
+                <td>${a.views || 0}</td>
+                <td>${formatDate(a.createdAt)}</td>
+                <td class="text-end text-nowrap">
+                  <a href="/admin/edit-news.html?id=${encodeURIComponent(a.id)}" class="btn btn-outline-dark btn-sm">Edit</a>
+                  ${
+                    session.role !== "reporter"
+                      ? `<button class="btn btn-outline-primary btn-sm ms-1 toggle-pub-btn" data-id="${escapeHtml(a.id)}" data-status="${escapeHtml(a.status)}">
+                           ${a.status === "published" ? "Unpublish" : "Publish"}
+                         </button>
+                         <button class="btn btn-outline-danger btn-sm ms-1 delete-btn" data-id="${escapeHtml(a.id)}">Delete</button>`
+                      : ""
+                  }
+                </td>
+              </tr>`
+            )
+            .join("");
+          if (append) tbody.insertAdjacentHTML("beforeend", rows);
+          else tbody.innerHTML = rows;
+        }
+
+        bindRowActions();
+        renderPaginationControl("news-list-pagination", {
+          hasMore: res.hasMore,
+          onLoadMore: () => loadList(true)
+        });
+      } catch (err) {
+        console.error("News list load error:", err);
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">Failed to load articles: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    function bindRowActions() {
+      document.querySelectorAll(".toggle-pub-btn").forEach((btn) => {
+        btn.onclick = async () => {
+          const id = btn.dataset.id;
+          const nextStatus = btn.dataset.status === "published" ? "draft" : "published";
+          await updateNewsArticle(id, { status: nextStatus });
+          showToast(`Article marked as ${nextStatus}.`, "success");
+          cursor = null;
+          loadList(false);
+        };
+      });
+
+      document.querySelectorAll(".delete-btn").forEach((btn) => {
+        btn.onclick = async () => {
+          if (!confirm("Delete this article permanently?")) return;
+          await deleteNewsArticle(btn.dataset.id);
+          showToast("Article deleted.", "success");
+          cursor = null;
+          loadList(false);
+        };
+      });
+    }
+
+    document.getElementById("apply-filters-btn").addEventListener("click", () => {
+      cursor = null;
+      loadList(false);
+    });
+
+    await loadList(false);
+  </script>
+</body>
+</html>

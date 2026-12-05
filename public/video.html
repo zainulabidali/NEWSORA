@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video News | KeralaPulse News</title>
+  <link rel="icon" type="image/svg+xml" href="/public/assets/icons/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Malayalam:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/responsive.css">
+  <link rel="stylesheet" href="/css/mobile.css">
+</head>
+<body>
+  <div id="kp-header-root"></div>
+  <main id="main-content" class="container my-4">
+    <div class="kp-section-head">
+      <h1 class="kp-section-title">Video News &amp; Bulletins</h1>
+    </div>
+    <div class="row row-cols-1 row-cols-md-3 g-3" id="kp-video-page-grid"></div>
+  </main>
+  <div id="kp-footer-root"></div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    import { renderHeader } from "/js/components/header.js";
+    import { renderFooter } from "/js/components/footer.js";
+    import { createNewsCardHtml, renderSkeletonCards } from "/js/components/news-card.js";
+    import { fetchPublishedNews } from "/js/services/news-service.js";
+    import { fetchActiveCategories } from "/js/services/category-service.js";
+
+    await Promise.all([renderHeader("kp-header-root"), renderFooter("kp-footer-root")]);
+    const grid = document.getElementById("kp-video-page-grid");
+    grid.innerHTML = renderSkeletonCards(6);
+    const [cats, res] = await Promise.all([fetchActiveCategories(), fetchPublishedNews({ pageSize: 18 })]);
+    const catMap = Object.fromEntries(cats.map((c) => [c.slug || c.id, c]));
+    const videos = res.items.filter((a) => Boolean(a.videoUrl));
+    grid.innerHTML = videos.length
+      ? videos.map((a) => `<div class="col">${createNewsCardHtml(a, catMap)}</div>`).join("")
+      : `<div class="col-12"><div class="p-4 bg-light border rounded text-center text-muted">No video stories published yet.</div></div>`;
+  </script>
+</body>
+</html>

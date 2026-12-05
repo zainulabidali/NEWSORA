@@ -1,0 +1,171 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log"
+      ]
+    }
+  ],
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "index.html",
+      "firebase.json",
+      ".firebaserc",
+      ".env*",
+      ".gitignore",
+      "package.json",
+      "package-lock.json",
+      "README.md",
+      "firestore.rules",
+      "firestore.indexes.json",
+      "storage.rules",
+      "functions/**",
+      "tests/**",
+      "scripts/**",
+      "node_modules/**",
+      "**/.*"
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(css|js|mjs)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400, stale-while-revalidate=604800"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(jpg|jpeg|gif|png|webp|avif|svg|ico|woff2)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=2592000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "**/*.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=60, s-maxage=300"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "SAMEORIGIN"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/",
+        "destination": "/public/index.html"
+      },
+      {
+        "source": "/news",
+        "function": "ssrNews"
+      },
+      {
+        "source": "/news/**",
+        "function": "ssrNews"
+      },
+      {
+        "source": "/sitemap.xml",
+        "function": "sitemapXml"
+      },
+      {
+        "source": "/news-sitemap.xml",
+        "function": "newsSitemapXml"
+      },
+      {
+        "source": "/robots.txt",
+        "destination": "/public/robots.txt"
+      },
+      {
+        "source": "/news.html",
+        "destination": "/public/news.html"
+      },
+      {
+        "source": "/category.html",
+        "destination": "/public/category.html"
+      },
+      {
+        "source": "/category/**",
+        "destination": "/public/category.html"
+      },
+      {
+        "source": "/search.html",
+        "destination": "/public/search.html"
+      },
+      {
+        "source": "/video.html",
+        "destination": "/public/video.html"
+      },
+      {
+        "source": "/about.html",
+        "destination": "/public/about.html"
+      },
+      {
+        "source": "/contact.html",
+        "destination": "/public/contact.html"
+      },
+      {
+        "source": "/privacy-policy.html",
+        "destination": "/public/privacy-policy.html"
+      },
+      {
+        "source": "/terms.html",
+        "destination": "/public/terms.html"
+      },
+      {
+        "source": "/admin",
+        "destination": "/admin/login.html"
+      }
+    ]
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "functions": {
+      "port": 5001
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "hosting": {
+      "port": 5000
+    },
+    "storage": {
+      "port": 9199
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4000
+    },
+    "singleProjectMode": true
+  }
+}

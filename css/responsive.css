@@ -1,0 +1,38 @@
+/* ==========================================================================
+   KeralaPulse News Portal - Responsive Breakpoints
+   ========================================================================== */
+
+@media (min-width: 1400px) {
+  .container {
+    max-width: var(--kp-container-max);
+  }
+}
+
+@media (max-width: 991.98px) {
+  .kp-hero-overlay {
+    padding: 1.25rem;
+  }
+
+  .kp-section-title {
+    font-size: 1.125rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .kp-topbar {
+    display: none;
+  }
+
+  .kp-hero-card {
+    min-height: 240px;
+    aspect-ratio: 4 / 3;
+  }
+
+  .kp-hero-title {
+    font-size: 1.25rem;
+  }
+
+  .kp-newsletter {
+    padding: 1.25rem;
+  }
+}

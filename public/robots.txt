@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /js/
+Disallow: /css/
+
+Sitemap: https://newspaper-390bc.web.app/sitemap.xml
+Sitemap: https://newspaper-390bc.web.app/news-sitemap.xml

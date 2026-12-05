@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analytics | KeralaPulse NewsDesk</title>
+  <link rel="icon" type="image/svg+xml" href="/public/assets/icons/favicon.svg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="kp-admin-body">
+  <aside class="kp-admin-sidebar" id="kp-admin-sidebar"></aside>
+  <div class="kp-admin-main">
+    <header class="kp-admin-topbar" id="kp-admin-topbar"></header>
+    <main class="p-3 p-md-4">
+      <h1 class="h3 fw-bold mb-4">Traffic &amp; Content Analytics</h1>
+      <div class="row g-4">
+        <div class="col-lg-8">
+          <div class="kp-stat-card">
+            <h2 class="h6 fw-bold mb-3">Daily Aggregated Views</h2>
+            <canvas id="analytics-daily-chart" height="140"></canvas>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="kp-stat-card">
+            <h2 class="h6 fw-bold mb-3">Top Performing Articles</h2>
+            <div id="analytics-top-list" class="small"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script type="module">
+    import { initAdminShell } from "/js/pages/admin-layout.js";
+    import { fetchDashboardMetrics } from "/js/services/analytics-service.js";
+    import { escapeHtml } from "/js/utils/helpers.js";
+
+    await initAdminShell("/admin/analytics.html", ["super_admin", "admin", "editor", "ad_manager"]);
+    try {
+      const metrics = await fetchDashboardMetrics();
+
+      document.getElementById("analytics-top-list").innerHTML = metrics.topArticles.length
+        ? metrics.topArticles
+            .map(
+              (a) => `
+              <div class="d-flex justify-content-between py-2 border-bottom">
+                <span class="text-truncate me-2">${escapeHtml(a.title)}</span>
+                <strong>${a.views || 0}</strong>
+              </div>`
+            )
+            .join("")
+        : `<p class="text-muted">No view data yet.</p>`;
+
+      const labels = metrics.dailyStats.length ? metrics.dailyStats.map((d) => d.date) : ["Today"];
+      const values = metrics.dailyStats.length ? metrics.dailyStats.map((d) => d.views || 0) : [0];
+
+      new Chart(document.getElementById("analytics-daily-chart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{ label: "Views", data: values, backgroundColor: "#0f172a" }]
+        }
+      });
+    } catch (err) {
+      document.getElementById("analytics-top-list").innerHTML = `<p class="text-danger">Failed to load analytics: ${escapeHtml(err.message)}</p>`;
+    }
+  </script>
+</body>
+</html>

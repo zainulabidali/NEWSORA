@@ -1,0 +1,594 @@
+rules_version = '2';
+
+// ============================================================================
+// KeralaPulse News Portal — Cloud Firestore Security Rules
+// ============================================================================
+//
+// Assumed Data Model
+// ============================================================================
+//
+// Collection: users/{uid}
+//   - uid: string (optional, immutable, matches doc ID)
+//   - name: string (optional, 1..100 chars)
+//   - displayName: string (optional, 1..100 chars)
+//   - email: string (optional, valid email, <= 254 chars)
+//   - photoURL: string (optional, valid URL or empty, <= 1000 chars)
+//   - bio: string (optional, <= 1000 chars)
+//   - isActive: bool (optional)
+//   - status: string (optional, enum: active|disabled; Super Admin / Admin SDK only, immutable on client update)
+//   - role: string (optional, 1..50 chars; Super Admin / Admin SDK only, immutable on client update)
+//   - createdAt: timestamp (optional, immutable)
+//   - updatedAt: timestamp (optional)
+//
+// Collection: news/{newsId}
+//   - title: string (required, 1..300 chars)
+//   - subtitle: string (optional, <= 500 chars)
+//   - slug: string (required, 1..300 chars)
+//   - categoryId: string (required, 1..100 chars)
+//   - featuredImage: string (optional, <= 2000 chars)
+//   - thumbnailImage: string (optional, <= 2000 chars)
+//   - imageCaption: string (optional, <= 500 chars)
+//   - videoUrl: string (optional, <= 2000 chars)
+//   - content: string (optional, <= 300000 chars)
+//   - reporterId: string (optional/required for reporter, <= 128 chars)
+//   - reporterName: string (optional, <= 100 chars)
+//   - location: string (optional, <= 150 chars)
+//   - tags: list<string> (optional, <= 20 items)
+//   - seoTitle: string (optional, <= 300 chars)
+//   - seoDescription: string (optional, <= 500 chars)
+//   - status: string (required, enum: draft|scheduled|published|archived)
+//   - isBreaking: bool (optional)
+//   - isFeatured: bool (optional)
+//   - isSpecialReport: bool (optional)
+//   - views: number (optional, >= 0; immutable for reporters)
+//   - createdAt: timestamp (optional, immutable)
+//   - updatedAt: timestamp (optional)
+//   - publishedAt: timestamp|null (optional)
+//   - scheduledAt: timestamp|null (optional)
+//
+// Collection: categories/{catId}
+//   - name: string (required, 1..100 chars)
+//   - nameMl: string (optional, <= 100 chars)
+//   - slug: string (required, 1..100 chars)
+//   - description: string (optional, <= 500 chars)
+//   - imageUrl: string (optional, <= 2000 chars)
+//   - order: number (optional, 0..10000)
+//   - isActive: bool (optional)
+//   - createdAt: timestamp (optional, immutable)
+//   - updatedAt: timestamp (optional)
+//
+// Collection: advertisements/{adId}
+//   - title: string (required, 1..200 chars)
+//   - imageUrl: string (optional, <= 2000 chars)
+//   - targetUrl: string (optional, <= 2000 chars)
+//   - linkUrl: string (optional, <= 2000 chars)
+//   - placement: string (required, 1..50 chars)
+//   - status: string (required, enum: active|paused|draft|expired|archived)
+//   - priority: number (optional)
+//   - impressions: number (optional, >= 0)
+//   - clicks: number (optional, >= 0)
+//   - startDate: timestamp|null (optional)
+//   - endDate: timestamp|null (optional)
+//   - isActive: bool (optional)
+//   - createdAt: timestamp (optional, immutable)
+//   - updatedAt: timestamp (optional)
+//
+// Collection: reporters/{repId}
+//   - name: string (required, 1..100 chars)
+//   - nameMl: string (optional, <= 100 chars)
+//   - bio: string (optional, <= 1000 chars)
+//   - photoURL: string (optional, <= 2000 chars)
+//   - avatarUrl: string (optional, <= 2000 chars)
+//   - designation: string (optional, <= 100 chars)
+//   - location: string (optional, <= 100 chars)
+//   - email: string (optional, valid email, <= 254 chars)
+//   - socialLinks: map (optional, <= 10 keys)
+//   - uid: string (optional, <= 128 chars)
+//   - isActive: bool (optional)
+//   - createdAt: timestamp (optional, immutable)
+//   - updatedAt: timestamp (optional)
+//
+// Collection: breakingNews/{id}
+//   - title: string (required, 1..300 chars)
+//   - url: string (optional, <= 2000 chars)
+//   - link: string (optional, <= 2000 chars)
+//   - newsId: string (optional, <= 128 chars)
+//   - priority: number (optional)
+//   - isActive: bool (required)
+//   - expiresAt: timestamp|null (optional)
+//   - createdAt: timestamp (optional, immutable)
+//   - updatedAt: timestamp (optional)
+//
+// Collection: banners/{id}
+//   - title: string (required, 1..200 chars)
+//   - subtitle: string (optional, <= 400 chars)
+//   - imageUrl: string (optional, <= 2000 chars)
+//   - linkUrl: string (optional, <= 2000 chars)
+//   - placement: string (optional, <= 50 chars)
+//   - priority: number (optional)
+//   - isActive: bool (required)
+//   - createdAt: timestamp (optional, immutable)
+//   - updatedAt: timestamp (optional)
+//
+// Collection: comments/{commentId}
+//   - newsId: string (required, 1..128 chars, immutable)
+//   - authorName: string (required, 1..100 chars, immutable)
+//   - text: string (required, 1..2000 chars, immutable)
+//   - status: string (required, 'pending' on create; pending|approved|rejected|spam on update)
+//   - uid: string (optional, matches auth.uid if authenticated, immutable)
+//   - parentId: string|null (optional, <= 128 chars)
+//   - createdAt: timestamp (optional, immutable)
+//   - updatedAt: timestamp (optional)
+//
+// Collection: settings/{docId}
+//   - Dynamic portal configuration keys (<= 50 keys)
+//
+// Collection: analyticsDaily/{dayId}
+//   - Server-managed daily analytics summaries (read-only for staff)
+//
+// Collection: viewCounters/{counterId}
+//   - events: list (required, 1..20 items)
+//   - createdAt: timestamp (required)
+//
+// Collection: newsletterSubscribers/{subId}
+//   - email: string (required, valid email, <= 254 chars)
+//   - createdAt: timestamp (required)
+//   - source: string (optional, 1..50 chars)
+//
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ========================================================================
+    // Helper Functions
+    // ========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRole(roles) {
+      return isAuthenticated() &&
+        'role' in request.auth.token &&
+        request.auth.token.role in roles;
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated() &&
+        'role' in request.auth.token &&
+        request.auth.token.role == 'super_admin' &&
+        'superAdmin' in request.auth.token &&
+        request.auth.token.superAdmin == true;
+    }
+
+    function isAdmin() {
+      return hasRole(['super_admin', 'admin']);
+    }
+
+    function isEditorialStaff() {
+      return hasRole(['super_admin', 'admin', 'editor']);
+    }
+
+    function isReporter() {
+      return hasRole(['reporter']);
+    }
+
+    function isAdStaff() {
+      return hasRole(['super_admin', 'admin', 'ad_manager']);
+    }
+
+    function isAnalyticsReader() {
+      return hasRole(['super_admin', 'admin', 'editor', 'ad_manager']);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(data, field, minLen, maxLen) {
+      return field in data &&
+        data[field] is string &&
+        data[field].size() >= minLen &&
+        data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalUrlOrEmpty(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() <= maxLen &&
+         (data[field] == "" ||
+          data[field].matches("^https://.*") ||
+          data[field].matches("^http://.*")));
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    function isValidOptionalNullableTimestamp(data, field) {
+      return !(field in data) || data[field] == null || data[field] is timestamp;
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidOptionalNonNegNumber(data, field) {
+      return !(field in data) || (data[field] is number && data[field] >= 0);
+    }
+
+    // ========================================================================
+    // Domain Validators
+    // ========================================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'name', 'displayName', 'email', 'photoURL',
+          'bio', 'isActive', 'status', 'role', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'uid', 1, 128) &&
+        isValidOptionalString(data, 'name', 1, 100) &&
+        isValidOptionalString(data, 'displayName', 1, 100) &&
+        (!('email' in data) || isValidEmail(data.email)) &&
+        isValidOptionalUrlOrEmpty(data, 'photoURL', 1000) &&
+        isValidOptionalString(data, 'bio', 0, 1000) &&
+        isValidOptionalBool(data, 'isActive') &&
+        (!('status' in data) || data.status in ['active', 'disabled']) &&
+        isValidOptionalString(data, 'role', 1, 50) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidNews(data) {
+      return hasRequiredFields(['title', 'slug', 'categoryId', 'status']) &&
+        hasOnlyAllowedFields([
+          'title', 'subtitle', 'slug', 'categoryId', 'featuredImage',
+          'thumbnailImage', 'imageCaption', 'videoUrl', 'content',
+          'reporterId', 'reporterName', 'location', 'tags',
+          'seoTitle', 'seoDescription', 'status', 'isBreaking',
+          'isFeatured', 'isSpecialReport', 'views', 'createdAt',
+          'updatedAt', 'publishedAt', 'scheduledAt'
+        ]) &&
+        isValidString(data, 'title', 1, 300) &&
+        isValidOptionalString(data, 'subtitle', 0, 500) &&
+        isValidString(data, 'slug', 1, 300) &&
+        isValidString(data, 'categoryId', 1, 100) &&
+        isValidOptionalUrlOrEmpty(data, 'featuredImage', 2000) &&
+        isValidOptionalUrlOrEmpty(data, 'thumbnailImage', 2000) &&
+        isValidOptionalString(data, 'imageCaption', 0, 500) &&
+        isValidOptionalUrlOrEmpty(data, 'videoUrl', 2000) &&
+        isValidOptionalString(data, 'content', 0, 300000) &&
+        isValidOptionalString(data, 'reporterId', 0, 128) &&
+        isValidOptionalString(data, 'reporterName', 0, 100) &&
+        isValidOptionalString(data, 'location', 0, 150) &&
+        (!('tags' in data) || (data.tags is list && data.tags.size() <= 20)) &&
+        isValidOptionalString(data, 'seoTitle', 0, 300) &&
+        isValidOptionalString(data, 'seoDescription', 0, 500) &&
+        data.status in ['draft', 'scheduled', 'published', 'archived'] &&
+        isValidOptionalBool(data, 'isBreaking') &&
+        isValidOptionalBool(data, 'isFeatured') &&
+        isValidOptionalBool(data, 'isSpecialReport') &&
+        isValidOptionalNonNegNumber(data, 'views') &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt') &&
+        isValidOptionalNullableTimestamp(data, 'publishedAt') &&
+        isValidOptionalNullableTimestamp(data, 'scheduledAt');
+    }
+
+    function isValidCategory(data) {
+      return hasRequiredFields(['name', 'slug']) &&
+        hasOnlyAllowedFields([
+          'name', 'nameMl', 'slug', 'description', 'imageUrl',
+          'order', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data, 'name', 1, 100) &&
+        isValidOptionalString(data, 'nameMl', 0, 100) &&
+        isValidString(data, 'slug', 1, 100) &&
+        isValidOptionalString(data, 'description', 0, 500) &&
+        isValidOptionalUrlOrEmpty(data, 'imageUrl', 2000) &&
+        (!('order' in data) || (data.order is number && data.order >= 0 && data.order <= 10000)) &&
+        isValidOptionalBool(data, 'isActive') &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidAdvertisement(data) {
+      return hasRequiredFields(['title', 'placement', 'status']) &&
+        hasOnlyAllowedFields([
+          'title', 'imageUrl', 'targetUrl', 'linkUrl', 'placement',
+          'status', 'priority', 'impressions', 'clicks',
+          'startDate', 'endDate', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data, 'title', 1, 200) &&
+        isValidOptionalUrlOrEmpty(data, 'imageUrl', 2000) &&
+        isValidOptionalUrlOrEmpty(data, 'targetUrl', 2000) &&
+        isValidOptionalUrlOrEmpty(data, 'linkUrl', 2000) &&
+        isValidString(data, 'placement', 1, 50) &&
+        data.status in ['active', 'paused', 'draft', 'expired', 'archived'] &&
+        (!('priority' in data) || data.priority is number) &&
+        isValidOptionalNonNegNumber(data, 'impressions') &&
+        isValidOptionalNonNegNumber(data, 'clicks') &&
+        isValidOptionalNullableTimestamp(data, 'startDate') &&
+        isValidOptionalNullableTimestamp(data, 'endDate') &&
+        isValidOptionalBool(data, 'isActive') &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidReporter(data) {
+      return hasRequiredFields(['name']) &&
+        hasOnlyAllowedFields([
+          'name', 'nameMl', 'bio', 'photoURL', 'avatarUrl',
+          'designation', 'location', 'email', 'socialLinks',
+          'uid', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data, 'name', 1, 100) &&
+        isValidOptionalString(data, 'nameMl', 0, 100) &&
+        isValidOptionalString(data, 'bio', 0, 1000) &&
+        isValidOptionalUrlOrEmpty(data, 'photoURL', 2000) &&
+        isValidOptionalUrlOrEmpty(data, 'avatarUrl', 2000) &&
+        isValidOptionalString(data, 'designation', 0, 100) &&
+        isValidOptionalString(data, 'location', 0, 100) &&
+        (!('email' in data) || data.email == "" || isValidEmail(data.email)) &&
+        (!('socialLinks' in data) || (data.socialLinks is map && data.socialLinks.keys().size() <= 10)) &&
+        isValidOptionalString(data, 'uid', 0, 128) &&
+        isValidOptionalBool(data, 'isActive') &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidBreakingNews(data) {
+      return hasRequiredFields(['title', 'isActive']) &&
+        hasOnlyAllowedFields([
+          'title', 'url', 'link', 'newsId', 'priority',
+          'isActive', 'expiresAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data, 'title', 1, 300) &&
+        isValidOptionalUrlOrEmpty(data, 'url', 2000) &&
+        isValidOptionalUrlOrEmpty(data, 'link', 2000) &&
+        isValidOptionalString(data, 'newsId', 0, 128) &&
+        (!('priority' in data) || data.priority is number) &&
+        data.isActive is bool &&
+        isValidOptionalNullableTimestamp(data, 'expiresAt') &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidBanner(data) {
+      return hasRequiredFields(['title', 'isActive']) &&
+        hasOnlyAllowedFields([
+          'title', 'subtitle', 'imageUrl', 'linkUrl', 'placement',
+          'priority', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data, 'title', 1, 200) &&
+        isValidOptionalString(data, 'subtitle', 0, 400) &&
+        isValidOptionalUrlOrEmpty(data, 'imageUrl', 2000) &&
+        isValidOptionalUrlOrEmpty(data, 'linkUrl', 2000) &&
+        isValidOptionalString(data, 'placement', 0, 50) &&
+        (!('priority' in data) || data.priority is number) &&
+        data.isActive is bool &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidCommentBase(data) {
+      return hasRequiredFields(['newsId', 'authorName', 'text', 'status']) &&
+        hasOnlyAllowedFields([
+          'newsId', 'authorName', 'text', 'status',
+          'uid', 'parentId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data, 'newsId', 1, 128) &&
+        isValidString(data, 'authorName', 1, 100) &&
+        isValidString(data, 'text', 1, 2000) &&
+        (!('uid' in data) || (isAuthenticated() && data.uid == request.auth.uid)) &&
+        (!('parentId' in data) || data.parentId == null || (data.parentId is string && data.parentId.size() <= 128)) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidCommentCreate(data) {
+      return isValidCommentBase(data) && data.status == 'pending';
+    }
+
+    function isValidCommentUpdate(data) {
+      return isValidCommentBase(data) &&
+        data.status in ['pending', 'approved', 'rejected', 'spam'];
+    }
+
+    function isValidSettings(data) {
+      return data.keys().size() <= 50 &&
+        isValidOptionalString(data, 'siteName', 1, 150) &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidViewCounter(data) {
+      return data.keys().hasAll(['events', 'createdAt']) &&
+        data.keys().hasOnly(['events', 'createdAt']) &&
+        data.events is list &&
+        data.events.size() > 0 &&
+        data.events.size() <= 20 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNewsletterSubscriber(data) {
+      return hasRequiredFields(['email', 'createdAt']) &&
+        hasOnlyAllowedFields(['email', 'createdAt', 'source']) &&
+        isValidEmail(data.email) &&
+        data.createdAt is timestamp &&
+        isValidOptionalString(data, 'source', 1, 50);
+    }
+
+    // ========================================================================
+    // Collection Rules
+    // ========================================================================
+
+    // User profiles: owner can read own profile; super_admin/admin can list/read all.
+    // Non-super-admin clients cannot set `role` or `status` on create, and
+    // `role`, `status`, `uid`, `createdAt` are immutable on client update.
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isValidUser(request.resource.data) &&
+        (!('uid' in request.resource.data) || request.resource.data.uid == uid) &&
+        (isSuperAdmin() ||
+         (isOwner(uid) &&
+          !('role' in request.resource.data) &&
+          !('status' in request.resource.data)));
+      allow update: if (isOwner(uid) || isAdmin()) &&
+        isValidUser(request.resource.data) &&
+        areImmutableFieldsUnchanged(['role', 'status', 'uid', 'createdAt']);
+      allow delete: if isSuperAdmin();
+    }
+
+    // News articles:
+    // - Public read ONLY when published
+    // - Editorial staff (super_admin, admin, editor) have full read/write/delete
+    // - Reporters can read their own articles, create draft/scheduled articles
+    //   assigned to themselves (without setting views > 0), and update their
+    //   own draft articles without changing views, reporterId, or publishing.
+    match /news/{newsId} {
+      allow read: if resource.data.status == 'published' ||
+        isEditorialStaff() ||
+        (isReporter() && resource.data.reporterId == request.auth.uid);
+
+      allow create: if isValidNews(request.resource.data) && (
+        isEditorialStaff() ||
+        (isReporter() &&
+         request.resource.data.reporterId == request.auth.uid &&
+         request.resource.data.status in ['draft', 'scheduled'] &&
+         (!('views' in request.resource.data) || request.resource.data.views == 0))
+      );
+
+      allow update: if isValidNews(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']) && (
+        isEditorialStaff() ||
+        (isReporter() &&
+         resource.data.reporterId == request.auth.uid &&
+         resource.data.status == 'draft' &&
+         request.resource.data.status in ['draft', 'scheduled'] &&
+         areImmutableFieldsUnchanged(['views', 'reporterId', 'publishedAt']))
+      );
+
+      allow delete: if isEditorialStaff();
+    }
+
+    // Categories: public read; editorial staff write/delete
+    match /categories/{catId} {
+      allow read: if true;
+      allow create: if isEditorialStaff() && isValidCategory(request.resource.data);
+      allow update: if isEditorialStaff() &&
+        isValidCategory(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isEditorialStaff();
+    }
+
+    // Advertisements: public read when active; ad staff full read/write/delete
+    match /advertisements/{adId} {
+      allow read: if resource.data.status == 'active' || isAdStaff();
+      allow create: if isAdStaff() && isValidAdvertisement(request.resource.data);
+      allow update: if isAdStaff() &&
+        isValidAdvertisement(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdStaff();
+    }
+
+    // Reporters directory: public read; editorial staff write/delete
+    match /reporters/{repId} {
+      allow read: if true;
+      allow create: if isEditorialStaff() && isValidReporter(request.resource.data);
+      allow update: if isEditorialStaff() &&
+        isValidReporter(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isEditorialStaff();
+    }
+
+    // Breaking news ticker: public read when active; editorial staff full access
+    match /breakingNews/{id} {
+      allow read: if resource.data.isActive == true || isEditorialStaff();
+      allow create: if isEditorialStaff() && isValidBreakingNews(request.resource.data);
+      allow update: if isEditorialStaff() &&
+        isValidBreakingNews(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isEditorialStaff();
+    }
+
+    // Hero/promotional banners: public read when active; editorial staff full access
+    match /banners/{id} {
+      allow read: if resource.data.isActive == true || isEditorialStaff();
+      allow create: if isEditorialStaff() && isValidBanner(request.resource.data);
+      allow update: if isEditorialStaff() &&
+        isValidBanner(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isEditorialStaff();
+    }
+
+    // Comments: public read when approved; public/authenticated create as pending;
+    // moderation (update/delete) by editorial staff only
+    match /comments/{commentId} {
+      allow read: if resource.data.status == 'approved' || isEditorialStaff();
+      allow create: if isValidCommentCreate(request.resource.data);
+      allow update: if isEditorialStaff() &&
+        isValidCommentUpdate(request.resource.data) &&
+        areImmutableFieldsUnchanged(['newsId', 'authorName', 'text', 'uid', 'createdAt']);
+      allow delete: if isEditorialStaff();
+    }
+
+    // Portal settings: public read; super_admin write/delete only
+    match /settings/{docId} {
+      allow read: if true;
+      allow create, update: if isSuperAdmin() && isValidSettings(request.resource.data);
+      allow delete: if isSuperAdmin();
+    }
+
+    // Daily analytics: read by staff; server-only writes via Admin SDK
+    match /analyticsDaily/{dayId} {
+      allow read: if isAnalyticsReader();
+      allow write: if false;
+    }
+
+    // Batched view/ad event counters: public create with strict shape & <= 20 events;
+    // read/update/delete denied to clients (drained by Cloud Function)
+    match /viewCounters/{counterId} {
+      allow read, update, delete: if false;
+      allow create: if isValidViewCounter(request.resource.data);
+    }
+
+    // Newsletter subscribers: public create with valid email & timestamp;
+    // read/delete by super_admin/admin only
+    match /newsletterSubscribers/{subId} {
+      allow read, delete: if isAdmin();
+      allow create: if isValidNewsletterSubscriber(request.resource.data);
+      allow update: if false;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

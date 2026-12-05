@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings &amp; Breaking News | KeralaPulse NewsDesk</title>
+  <link rel="icon" type="image/svg+xml" href="/public/assets/icons/favicon.svg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="kp-admin-body">
+  <aside class="kp-admin-sidebar" id="kp-admin-sidebar"></aside>
+  <div class="kp-admin-main">
+    <header class="kp-admin-topbar" id="kp-admin-topbar"></header>
+    <main class="p-3 p-md-4">
+      <h1 class="h3 fw-bold mb-4">Breaking News Ticker &amp; Site Settings</h1>
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <form id="breaking-form" class="kp-stat-card mb-4">
+            <h2 class="h6 fw-bold mb-3">Add Breaking News Flash</h2>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Flash Headline *</label>
+              <input type="text" id="b-headline" class="form-control form-control-sm" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Link URL (Optional)</label>
+              <input type="text" id="b-url" class="form-control form-control-sm" placeholder="/news/your-slug">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Priority</label>
+              <input type="number" id="b-priority" class="form-control form-control-sm" value="10">
+            </div>
+            <button type="submit" class="btn btn-danger btn-sm fw-semibold">Publish Breaking Flash</button>
+          </form>
+
+          <div class="kp-stat-card">
+            <h2 class="h6 fw-bold mb-3">Active Breaking Flashes</h2>
+            <div id="breaking-list" class="small"></div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <form id="site-settings-form" class="kp-stat-card">
+            <h2 class="h6 fw-bold mb-3">Portal Configuration</h2>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Site Title</label>
+              <input type="text" id="s-title" class="form-control form-control-sm" value="KeralaPulse News">
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Tagline</label>
+              <input type="text" id="s-tagline" class="form-control form-control-sm" value="Independent Malayalam & English Digital News">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Editorial Contact Email</label>
+              <input type="email" id="s-email" class="form-control form-control-sm" value="desk@keralapulse.example">
+            </div>
+            <button type="submit" class="btn btn-dark btn-sm fw-semibold">Save Settings</button>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    import { initAdminShell } from "/js/pages/admin-layout.js";
+    import { db, collection, doc, getDocs, addDoc, setDoc, deleteDoc, query, orderBy, limit, serverTimestamp } from "/js/firebase/firestore.js";
+    import { escapeHtml, showToast, clearCacheByPrefix } from "/js/utils/helpers.js";
+
+    await initAdminShell("/admin/settings.html", ["super_admin"]);
+
+    async function loadBreaking() {
+      const list = document.getElementById("breaking-list");
+      try {
+        const snap = await getDocs(query(collection(db, "breakingNews"), orderBy("priority", "desc"), limit(15)));
+        list.innerHTML = !snap.empty
+          ? snap.docs
+              .map((d) => {
+                const item = d.data();
+                return `
+                  <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <span>${escapeHtml(item.title || item.headline || "")}</span>
+                    <button class="btn btn-outline-danger btn-sm del-b" data-id="${escapeHtml(d.id)}">Remove</button>
+                  </div>`;
+              })
+              .join("")
+          : `<p class="text-muted mb-0">No active breaking flashes.</p>`;
+
+        document.querySelectorAll(".del-b").forEach((btn) => {
+          btn.onclick = async () => {
+            try {
+              await deleteDoc(doc(db, "breakingNews", btn.dataset.id));
+              clearCacheByPrefix("breaking_");
+              showToast("Removed.", "success");
+              loadBreaking();
+            } catch (err) {
+              showToast(err.message, "danger");
+            }
+          };
+        });
+      } catch (err) {
+        list.innerHTML = `<p class="text-danger mb-0">Failed to load breaking flashes: ${escapeHtml(err.message)}</p>`;
+      }
+    }
+
+    document.getElementById("breaking-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await addDoc(collection(db, "breakingNews"), {
+          title: document.getElementById("b-headline").value.trim(),
+          url: document.getElementById("b-url").value.trim(),
+          priority: Number(document.getElementById("b-priority").value) || 10,
+          isActive: true,
+          createdAt: serverTimestamp()
+        });
+        clearCacheByPrefix("breaking_");
+        e.target.reset();
+        showToast("Breaking flash published!", "success");
+        loadBreaking();
+      } catch (err) {
+        showToast(err.message, "danger");
+      }
+    });
+
+    document.getElementById("site-settings-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await setDoc(
+        doc(db, "settings", "general"),
+        {
+          siteTitle: document.getElementById("s-title").value.trim(),
+          tagline: document.getElementById("s-tagline").value.trim(),
+          contactEmail: document.getElementById("s-email").value.trim(),
+          updatedAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+      showToast("Settings saved.", "success");
+    });
+
+    await loadBreaking();
+  </script>
+</body>
+</html>
