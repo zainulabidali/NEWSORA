@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Reporters | KeralaPulse NewsDesk</title>
-  <link rel="icon" type="image/svg+xml" href="/public/assets/icons/favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="../public/assets/icons/favicon.svg">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="/css/main.css">
-  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/admin.css">
 </head>
 <body class="kp-admin-body">
   <aside class="kp-admin-sidebar" id="kp-admin-sidebar"></aside>
@@ -62,9 +62,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script type="module">
-    import { initAdminShell } from "/js/pages/admin-layout.js";
-    import { fetchReporters, saveReporter, deleteReporter } from "/js/services/user-service.js";
-    import { escapeHtml, showToast } from "/js/utils/helpers.js";
+    import { initAdminShell } from "../js/pages/admin-layout.js";
+    import { fetchReporters, saveReporter, deleteReporter } from "../js/services/user-service.js";
+    import { escapeHtml, showToast } from "../js/utils/helpers.js";
 
     await initAdminShell("/admin/reporters.html", ["super_admin", "admin", "editor"]);
 

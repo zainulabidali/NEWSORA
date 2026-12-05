@@ -1,5 +1,5 @@
 import { requireAdminAuth, logoutUser, ADMIN_ROLES } from "../firebase/auth.js";
-import { escapeHtml } from "../utils/helpers.js";
+import { escapeHtml, resolveAppUrl } from "../utils/helpers.js";
 
 const NAV_ITEMS = [
   { href: "/admin/dashboard.html", icon: "bi-speedometer2", label: "Dashboard", roles: ADMIN_ROLES },
@@ -26,7 +26,7 @@ export async function initAdminShell(activeHref, allowedRoles = ADMIN_ROLES) {
     const visibleItems = NAV_ITEMS.filter((i) => i.roles.includes(role));
     sidebar.innerHTML = `
       <div class="p-3 border-bottom border-secondary border-opacity-25 d-flex align-items-center justify-content-between">
-        <a href="/admin/dashboard.html" class="text-white fw-bold fs-5 text-decoration-none">
+        <a href="${resolveAppUrl("/admin/dashboard.html")}" class="text-white fw-bold fs-5 text-decoration-none">
           <span class="badge bg-danger me-1">KP</span> NewsDesk
         </a>
         <button class="btn btn-sm btn-outline-light d-lg-none" id="kp-close-sidebar" aria-label="Close menu">
@@ -37,7 +37,7 @@ export async function initAdminShell(activeHref, allowedRoles = ADMIN_ROLES) {
         ${visibleItems
           .map(
             (i) => `
-          <a href="${i.href}" class="kp-admin-nav-link ${activeHref === i.href ? "active" : ""}">
+          <a href="${resolveAppUrl(i.href)}" class="kp-admin-nav-link ${activeHref === i.href ? "active" : ""}">
             <i class="bi ${i.icon}"></i>
             <span>${i.label}</span>
           </a>`
@@ -62,7 +62,7 @@ export async function initAdminShell(activeHref, allowedRoles = ADMIN_ROLES) {
         <button class="btn btn-outline-dark btn-sm d-lg-none" id="kp-open-sidebar" aria-label="Open menu">
           <i class="bi bi-list fs-5"></i>
         </button>
-        <a href="/" target="_blank" class="btn btn-outline-secondary btn-sm">
+        <a href="${resolveAppUrl("/public/index.html")}" target="_blank" class="btn btn-outline-secondary btn-sm">
           <i class="bi bi-box-arrow-up-right me-1"></i>View Public Site
         </a>
       </div>
@@ -77,7 +77,7 @@ export async function initAdminShell(activeHref, allowedRoles = ADMIN_ROLES) {
 
     document.getElementById("kp-admin-logout")?.addEventListener("click", async () => {
       await logoutUser();
-      window.location.replace("/admin/login.html");
+      window.location.replace(resolveAppUrl("/admin/login.html"));
     });
   }
 

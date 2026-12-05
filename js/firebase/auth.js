@@ -10,6 +10,7 @@ import {
   browserSessionPersistence
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { app, useEmulators } from "./firebase-config.js";
+import { resolveAppUrl } from "../utils/helpers.js";
 
 export const auth = getAuth(app);
 
@@ -82,7 +83,7 @@ export function requireAdminAuth(allowedRoles = ADMIN_ROLES) {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       unsubscribe();
       if (!user) {
-        window.location.replace("/admin/login.html");
+        window.location.replace(resolveAppUrl("/admin/login.html"));
         return;
       }
       try {
@@ -94,13 +95,13 @@ export function requireAdminAuth(allowedRoles = ADMIN_ROLES) {
 
         if (!isValidRole || !isValidSuper) {
           await signOut(auth);
-          window.location.replace("/admin/login.html?error=unauthorized");
+          window.location.replace(resolveAppUrl("/admin/login.html?error=unauthorized"));
           return;
         }
         resolve({ user, role, superAdmin: claims.superAdmin === true, claims });
       } catch (err) {
         console.error("Auth verification error:", err);
-        window.location.replace("/admin/login.html?error=session");
+        window.location.replace(resolveAppUrl("/admin/login.html?error=session"));
       }
     });
   });
