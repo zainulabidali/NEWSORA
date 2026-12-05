@@ -1,5 +1,6 @@
-export const DEFAULT_PLACEHOLDER_IMAGE = "/public/assets/images/news-placeholder.svg";
-export const DEFAULT_OG_IMAGE = "/public/assets/images/og-default.svg";
+export const BASE_PATH = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
+export const DEFAULT_PLACEHOLDER_IMAGE = `${BASE_PATH}/public/assets/images/news-placeholder.svg`;
+export const DEFAULT_OG_IMAGE = `${BASE_PATH}/public/assets/images/og-default.svg`;
 
 /**
  * Escape HTML special characters to prevent XSS in text interpolation.
@@ -76,24 +77,32 @@ export function estimateReadingTime(htmlOrText = "") {
 }
 
 /**
- * Resolve public page path for both Firebase Hosting rewrites and static dev servers (/public/...).
+ * Resolve any root-relative app path (e.g., /admin/login.html) with BASE_PATH.
  */
-export function resolvePublicUrl(path = "/") {
-  const isPublicPrefix = typeof window !== "undefined" && window.location.pathname.startsWith("/public/");
-  if (!isPublicPrefix) return path;
-  if (path === "/" || path === "") return "/public/index.html";
-  if (path.startsWith("/public/")) return path;
-  return `/public${path.startsWith("/") ? path : `/${path}`}`;
+export function resolveAppUrl(path = "/") {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return `${BASE_PATH}${normalized}`;
 }
 
 /**
- * Build article URL using clean slug on Hosting or /public/news.html on static dev servers.
+ * Resolve public page path for both Firebase Hosting rewrites and static servers (/public/...).
+ */
+export function resolvePublicUrl(path = "/") {
+  const isPublicPrefix = typeof window !== "undefined" && window.location.pathname.includes("/public/");
+  if (!isPublicPrefix) return `${BASE_PATH}${path.startsWith("/") ? path : `/${path}`}`;
+  if (path === "/" || path === "") return `${BASE_PATH}/public/index.html`;
+  if (path.startsWith("/public/")) return `${BASE_PATH}${path}`;
+  return `${BASE_PATH}/public${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+/**
+ * Build article URL using clean slug on Hosting or /public/news.html on static servers.
  */
 export function getArticleUrl(article) {
   if (!article) return resolvePublicUrl("/");
   const slug = encodeURIComponent(article.slug || article.id);
-  const isPublicPrefix = typeof window !== "undefined" && window.location.pathname.startsWith("/public/");
-  return isPublicPrefix ? `/public/news.html?slug=${slug}` : `/news/${slug}`;
+  const isPublicPrefix = typeof window !== "undefined" && window.location.pathname.includes("/public/");
+  return isPublicPrefix ? `${BASE_PATH}/public/news.html?slug=${slug}` : `${BASE_PATH}/news/${slug}`;
 }
 
 /**

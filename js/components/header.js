@@ -1,5 +1,5 @@
 import { fetchActiveCategories } from "../services/category-service.js";
-import { escapeHtml, getCategoryUrl, resolvePublicUrl } from "../utils/helpers.js";
+import { escapeHtml, getCategoryUrl, resolvePublicUrl, resolveAppUrl } from "../utils/helpers.js";
 
 /**
  * Render responsive public header with dynamic category navigation and search bar.
@@ -28,7 +28,7 @@ export async function renderHeader(targetId = "kp-header-root", activeCategory =
           <a href="${resolvePublicUrl("/video.html")}"><i class="bi bi-play-circle me-1"></i>Videos</a>
           <a href="${resolvePublicUrl("/about.html")}">About</a>
           <a href="${resolvePublicUrl("/contact.html")}">Contact</a>
-          <a href="/admin/login.html" class="text-warning"><i class="bi bi-shield-lock me-1"></i>Desk Login</a>
+          <a href="${resolveAppUrl("/admin/login.html")}" class="text-warning"><i class="bi bi-shield-lock me-1"></i>Desk Login</a>
         </div>
       </div>
     </div>
@@ -92,7 +92,7 @@ export async function renderHeader(targetId = "kp-header-root", activeCategory =
         <div class="d-grid gap-2">
           <a href="${resolvePublicUrl("/about.html")}" class="btn btn-outline-secondary btn-sm">About Us</a>
           <a href="${resolvePublicUrl("/contact.html")}" class="btn btn-outline-secondary btn-sm">Contact</a>
-          <a href="/admin/login.html" class="btn btn-dark btn-sm">Editorial Login</a>
+          <a href="${resolveAppUrl("/admin/login.html")}" class="btn btn-dark btn-sm">Editorial Login</a>
         </div>
       </div>
     </div>

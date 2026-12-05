@@ -16,7 +16,7 @@ import {
 } from "../services/news-service.js";
 import { fetchActiveCategories } from "../services/category-service.js";
 import { updatePageSeo } from "../utils/seo.js";
-import { showToast, getCategoryUrl, resolvePublicUrl } from "../utils/helpers.js";
+import { showToast, getCategoryUrl, resolvePublicUrl, resolveAppUrl } from "../utils/helpers.js";
 import { validateEmail } from "../utils/validation.js";
 import { db, collection, addDoc, serverTimestamp } from "../firebase/firestore.js";
 
@@ -106,7 +106,7 @@ function renderHeroSection(featured, fallbackLatest) {
       <div class="p-5 bg-light border rounded-3 text-center">
         <h2 class="h4 fw-bold">Welcome to KeralaPulse News</h2>
         <p class="text-muted mb-3">No published articles yet. Sign in to the Editorial Dashboard to publish your first story.</p>
-        <a href="/admin/login.html" class="btn btn-danger btn-sm">Open Admin Dashboard</a>
+        <a href="${resolveAppUrl("/admin/login.html")}" class="btn btn-danger btn-sm">Open Admin Dashboard</a>
       </div>
     `;
     heroSide.innerHTML = "";
